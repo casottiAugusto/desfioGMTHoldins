@@ -385,7 +385,11 @@ npm run test:e2e     # e2e: sobe o AppModule real contra o banco loja_digital_te
   contrato e no banco (com `CHECK`), pronto para receber outros métodos.
 - **Formato do webhook definido por mim**, pois o staging não documenta o envio (ver [Webhooks](#webhooks)).
 - **Migrations escritas à mão** em vez de `synchronize`, para controlar constraints e índices.
-- **Sem lockfile no primeiro commit:** o `package-lock.json` é gerado no primeiro `npm install` e deve ser versionado.
+- **Lockfile versionado:** o `package-lock.json` está no repositório, para que `npm ci` (Docker e
+  Vercel) instale sempre as mesmas versões.
+- **Rate limit em memória:** o throttler guarda os contadores em cada processo. Com várias instâncias
+  (por exemplo, no Vercel) o limite vale por instância; um limite global exigiria um armazenamento
+  compartilhado, como Redis.
 
 ## Uso de inteligência artificial
 
@@ -422,6 +426,43 @@ Revisão feita por mim (autor):
 
 ## Deploy
 
-Não há deploy público no momento. A imagem Docker (`Dockerfile` multi-stage, usuário sem
-privilégios e `HEALTHCHECK`) pode ser publicada em qualquer serviço de containers com um
-PostgreSQL gerenciado, bastando configurar as variáveis de ambiente.
+### Vercel
+
+O Vercel reconhece NestJS sem configuração: ele detecta `src/main.ts` e publica a API inteira como
+uma única Vercel Function. Não é preciso `vercel.json`.
+
+1. **Banco de dados.** Crie um PostgreSQL gerenciado (por exemplo, Neon pelo Marketplace do Vercel
+   ou Supabase). Use a URL com pooler e SSL, como `postgres://usuario:senha@host/banco?sslmode=require`.
+2. **Projeto.** Importe o repositório no Vercel, ou rode `vercel` (preview) e `vercel --prod` com a
+   [Vercel CLI](https://vercel.com/docs/cli). Mantenha o framework detectado como NestJS.
+3. **Variáveis de ambiente** (Settings → Environment Variables), as mesmas do `.env.example`:
+   - `NODE_ENV=production`
+   - `DATABASE_URL` com a URL do passo 1
+   - `DB_RUN_MIGRATIONS=false` (veja o passo 4)
+   - `JWT_SECRET`, `JUNTOSEFAZ_API_TOKEN`, `WEBHOOK_SECRET` e, se houver front-end, `CORS_ORIGINS`
+   - `PORT` não é usada pelo Vercel.
+4. **Migrations.** No Vercel várias instâncias podem subir ao mesmo tempo, e duas poderiam tentar
+   aplicar a mesma migration. Por isso desligue `DB_RUN_MIGRATIONS` e rode as migrations antes de
+   cada deploy que trouxer migration nova:
+
+   ```bash
+   DATABASE_URL="<url do banco de produção>" npm run migration:run
+   ```
+
+5. **Webhook.** Configure no gateway a URL
+   `https://<seu-projeto>.vercel.app/api/v1/webhooks/juntosefaz`.
+6. **Verificação.** Depois do deploy, confira `GET /api/v1/health` e abra `/docs` para ver se o
+   Swagger carrega.
+
+Para rodar localmente no mesmo ambiente do Vercel, use `vercel dev` (as variáveis podem ser
+baixadas com `vercel env pull`). `npm run start:dev` continua funcionando normalmente.
+
+Limites do Vercel que afetam a API: duração máxima de 300 s por requisição no plano Hobby e corpo de
+até 4,5 MB (a API já limita o JSON a 32 KB). Veja também a observação sobre o rate limit em
+[Decisões técnicas e limitações](#decisões-técnicas-e-limitações).
+
+### Docker
+
+A imagem Docker (`Dockerfile` multi-stage, usuário sem privilégios e `HEALTHCHECK`) pode ser
+publicada em qualquer serviço de containers com um PostgreSQL gerenciado, bastando configurar as
+variáveis de ambiente.
