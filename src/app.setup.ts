@@ -1,6 +1,7 @@
 import { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
+import type { Express } from 'express';
 import helmet from 'helmet';
 import { buildValidationPipe } from './common/http/validation.pipe';
 import { EnvironmentVariables } from './config/env.validation';
@@ -57,7 +58,31 @@ export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
   return SwaggerModule.createDocument(app, config);
 }
 
+/**
+ * Arquivos estáticos da interface do Swagger. O @nestjs/swagger os serve a partir de um
+ * caminho calculado em tempo de execução, que o empacotador do Vercel não rastreia: a
+ * página abria sem CSS e JS. Com require.resolve de caminhos literais, os arquivos entram
+ * no pacote da função e são servidos aqui, antes das rotas do próprio SwaggerModule.
+ */
+const SWAGGER_UI_ASSETS: Record<string, string> = {
+  'swagger-ui.css': require.resolve('swagger-ui-dist/swagger-ui.css'),
+  'swagger-ui-bundle.js': require.resolve('swagger-ui-dist/swagger-ui-bundle.js'),
+  'swagger-ui-standalone-preset.js': require.resolve('swagger-ui-dist/swagger-ui-standalone-preset.js'),
+  'favicon-32x32.png': require.resolve('swagger-ui-dist/favicon-32x32.png'),
+  'favicon-16x16.png': require.resolve('swagger-ui-dist/favicon-16x16.png'),
+};
+
+function serveSwaggerUiAssets(app: INestApplication): void {
+  const http = app.getHttpAdapter().getInstance() as Express;
+  for (const [file, absolutePath] of Object.entries(SWAGGER_UI_ASSETS)) {
+    http.get(`/${SWAGGER_PATH}/${file}`, (_req, res) => {
+      res.sendFile(absolutePath, { maxAge: '1d' });
+    });
+  }
+}
+
 export function setupSwagger(app: INestApplication): void {
+  serveSwaggerUiAssets(app);
   const document = buildOpenApiDocument(app);
   SwaggerModule.setup(SWAGGER_PATH, app, document, {
     jsonDocumentUrl: `${SWAGGER_PATH}/openapi.json`,

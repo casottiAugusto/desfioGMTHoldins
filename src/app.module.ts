@@ -18,6 +18,20 @@ import { WebhooksModule } from './webhooks/webhooks.module';
 
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
+/**
+ * pino-pretty é dependência de desenvolvimento e não existe em builds de produção
+ * (Docker com --omit=dev, Vercel). Sem esta checagem, NODE_ENV=development num
+ * desses ambientes derruba a aplicação ao iniciar o logger.
+ */
+function isPinoPrettyAvailable(): boolean {
+  try {
+    require.resolve('pino-pretty');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, cache: true, validate: validateEnv }),
@@ -48,7 +62,7 @@ const REQUEST_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
             err || res.statusCode >= 500 ? 'error' : res.statusCode >= 400 ? 'warn' : 'info',
           autoLogging: { ignore: (req: IncomingMessage) => req.url?.includes('/health') ?? false },
           transport:
-            config.get('NODE_ENV', { infer: true }) === 'development'
+            config.get('NODE_ENV', { infer: true }) === 'development' && isPinoPrettyAvailable()
               ? { target: 'pino-pretty', options: { singleLine: true, translateTime: 'SYS:standard' } }
               : undefined,
         },
