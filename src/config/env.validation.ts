@@ -1,4 +1,4 @@
-import { plainToInstance, Transform } from 'class-transformer';
+import { plainToInstance, Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
   IsIn,
@@ -23,10 +23,11 @@ export class EnvironmentVariables {
   @IsIn(['development', 'production', 'test'])
   NODE_ENV: 'development' | 'production' | 'test' = 'development';
 
+  @Type(() => Number)
   @IsInt()
   @Min(1)
   @Max(65535)
-  PORT = 3000;
+  PORT: number = 3000;
 
   @IsIn(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
   LOG_LEVEL = 'info';
@@ -42,9 +43,10 @@ export class EnvironmentVariables {
   @MinLength(32, { message: 'JWT_SECRET deve ter pelo menos 32 caracteres' })
   JWT_SECRET: string;
 
+  @Type(() => Number)
   @IsInt()
   @Min(60)
-  JWT_EXPIRES_IN_SECONDS = 3600;
+  JWT_EXPIRES_IN_SECONDS: number = 3600;
 
   @IsUrl({ require_tld: false, require_protocol: true })
   JUNTOSEFAZ_BASE_URL = 'https://www.juntosefaz.com.br/gateway/api/v1';
@@ -53,30 +55,34 @@ export class EnvironmentVariables {
   @MinLength(1)
   JUNTOSEFAZ_API_TOKEN: string;
 
+  @Type(() => Number)
   @IsInt()
   @Min(1000)
   @Max(60000)
-  JUNTOSEFAZ_TIMEOUT_MS = 10000;
+  JUNTOSEFAZ_TIMEOUT_MS: number = 10000;
 
   @IsString()
   @MinLength(32, { message: 'WEBHOOK_SECRET deve ter pelo menos 32 caracteres' })
   WEBHOOK_SECRET: string;
 
+  @Type(() => Number)
   @IsInt()
   @Min(30)
-  WEBHOOK_TOLERANCE_SECONDS = 300;
+  WEBHOOK_TOLERANCE_SECONDS: number = 300;
 
   @IsOptional()
   @IsString()
   CORS_ORIGINS?: string;
 
+  @Type(() => Number)
   @IsInt()
   @Min(1)
-  THROTTLE_LIMIT = 100;
+  THROTTLE_LIMIT: number = 100;
 
+  @Type(() => Number)
   @IsInt()
   @Min(1000)
-  THROTTLE_TTL_MS = 60000;
+  THROTTLE_TTL_MS: number = 60000;
 }
 
 export function validateEnv(config: Record<string, unknown>): EnvironmentVariables {
