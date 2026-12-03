@@ -1,4 +1,4 @@
-import { plainToInstance } from 'class-transformer';
+import { plainToInstance, Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsIn,
@@ -11,7 +11,6 @@ import {
   MinLength,
   validateSync,
 } from 'class-validator';
-import { Transform } from 'class-transformer';
 
 const toBool = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? ['true', '1', 'yes'].includes(value.toLowerCase()) : value;
