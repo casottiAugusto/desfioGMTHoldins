@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { createHash } from 'node:crypto';
 import { DataSource, EntityManager, Repository } from 'typeorm';
+import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { AuthUser } from '../auth/auth-user';
 import {
   ConcurrentUpdateError,
@@ -312,7 +313,9 @@ export class PaymentsService {
         .where('id = :id AND status = :from', { id: payment.id, from })
         .execute();
       if (!result.affected) throw new ConcurrentUpdateError(payment.id);
-      await m.insert(PaymentEvent, { paymentId: payment.id, fromStatus: from, toStatus: to, source, detail });
+      // Cast: o tipo profundo do TypeORM não aceita Record<string, unknown> em colunas jsonb.
+      const event = { paymentId: payment.id, fromStatus: from, toStatus: to, source, detail };
+      await m.insert(PaymentEvent, event as QueryDeepPartialEntity<PaymentEvent>);
     };
     if (manager) await run(manager);
     else await this.dataSource.transaction(run);

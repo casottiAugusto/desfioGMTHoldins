@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { DataSource } from 'typeorm';
+import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { PaymentsService } from '../payments/payments.service';
 import { GatewayWebhookDto, WebhookAckDto } from './dto/gateway-webhook.dto';
 import { WebhookEvent } from './webhook-event.entity';
@@ -28,12 +29,13 @@ export class WebhooksService {
         .createQueryBuilder()
         .insert()
         .into(WebhookEvent)
+        // Cast: o tipo profundo do TypeORM não aceita Record<string, unknown> em colunas jsonb.
         .values({
           provider: WEBHOOK_PROVIDER,
           eventId: event.id,
           type: event.type,
           payload: rawPayload,
-        })
+        } as QueryDeepPartialEntity<WebhookEvent>)
         .orIgnore()
         .returning(['id'])
         .execute();
